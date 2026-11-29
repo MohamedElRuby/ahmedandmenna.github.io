@@ -18,6 +18,11 @@
   --cream:#f7f0e3; --muted:#b9ad9a;
 }
 *{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+.send.done{background:transparent;color:var(--gold2);border:1px solid var(--gold)}
+.change{margin-top:18px;background:none;border:none;color:var(--muted);font-family:'Jost',sans-serif;font-size:.85rem;letter-spacing:.08em;cursor:pointer;padding:10px}
+#step2{animation:pop .5s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes pop{from{opacity:0;transform:scale(.9)}}
 html{scroll-behavior:smooth}
 body{background:var(--ink);color:var(--cream);font-family:'Jost',system-ui,sans-serif;font-weight:300;overflow-x:hidden;-webkit-font-smoothing:antialiased}
 body.locked{overflow:hidden;height:100vh}
@@ -295,15 +300,23 @@ section{display:flex;flex-direction:column;align-items:center;justify-content:ce
     <div class="rsvp-box">
       <p class="eyebrow reveal">The important part</p>
       <h2 class="rsvp-title script gold reveal d1">Are you in?</h2>
-      <p class="rsvp-sub reveal d2">One tap and Ahmed gets your answer on WhatsApp. No excuses, no "seen" without a reply.</p>
+      <p class="rsvp-sub reveal d2">Tap your answer, then send it to Ahmed or Menna on WhatsApp. No excuses, no "seen" without a reply.</p>
       <div class="reveal d3">
         <input class="field" id="name" placeholder="Your name" autocomplete="name">
         <div class="guests">Guests incl. you
           <button type="button" id="minus" aria-label="Fewer guests">−</button><b id="gnum">1</b><button type="button" id="plus" aria-label="More guests">+</button>
         </div>
-        <div class="row">
+        <div class="row" id="choice">
           <button class="btn solid" id="yes">Count me in 🎉</button>
           <button class="btn" id="no">Can't make it 🥲</button>
+        </div>
+        <div id="step2" hidden>
+          <p class="rsvp-sub" id="s2title" style="margin:4px 0 16px">Who should get your answer?</p>
+          <div class="row">
+            <a class="btn solid send" id="toAhmed" target="_blank" rel="noopener">Send to Ahmed 🤵</a>
+            <a class="btn solid send" id="toMenna" target="_blank" rel="noopener">Send to Menna 👰</a>
+          </div>
+          <button type="button" class="change" id="change">← Change my answer</button>
         </div>
       </div>
     </div>
@@ -327,7 +340,10 @@ section{display:flex;flex-direction:column;align-items:center;justify-content:ce
 <script>
 /* ===== CONFIG ===== */
 const EVENT = new Date('2026-12-11T19:30:00+02:00');
-const WHATSAPP = '201287444296';
+const WHATSAPP = '201287444296';   // Ahmed
+const WHATSAPP2 = '201289264214';  // Menna
+/* Google Form (fill in to count guests) */
+const FORM = {url:'https://docs.google.com/forms/d/e/1FAIpQLSdz_9WFXOqSkt_Sgty3Eg8ROa8lm0x7Djl5PqtP0QR6Az1fRg/formResponse', name:'entry.1008552934', guests:'entry.910709225', attending:'entry.1074030082'};
 const YT_ID = 'vrwVkS_bT8c';
 const START = 34; // song starts at 0:34 (and loops back there)
 
@@ -417,8 +433,13 @@ function rsvp(yes,btn){
     ?`Mabrook Ahmed & Menna! \u2764\uFE0F\u2728\n\u2705 Count me in for Friday 11 Dec at Eros, 7:30 PM \u2B50\nName: ${name}\nGuests: ${guests}`
     :`Mabrook Ahmed & Menna! \u2764\uFE0F\u2728\nI'm so sorry, I can't make it on 11 Dec \u2639\uFE0F but I'm celebrating you from afar!\n- ${name}`;
   if(yes){const r=btn.getBoundingClientRect();burst(r.left+r.width/2,r.top,120);}
-  const url=`https://api.whatsapp.com/send?phone=${WHATSAPP}&text=${encodeURIComponent(msg)}`;
-  const w=window.open(url,'_blank');if(!w)location.href=url;
+  const wa=n=>`https://api.whatsapp.com/send?phone=${n}&text=${encodeURIComponent(msg)}`;
+  saveToForm(name,yes?guests:0,yes?'Yes':'No');
+  const a=document.getElementById('toAhmed'),m=document.getElementById('toMenna');
+  a.href=wa(WHATSAPP);m.href=wa(WHATSAPP2);
+  a.classList.remove('done');m.classList.remove('done');a.textContent='Send to Ahmed 🤵';m.textContent='Send to Menna 👰';
+  document.getElementById('s2title').textContent=yes?'Yay! 🎉 Now, who should get your answer?':'We\'ll miss you 🥺 Who should get your message?';
+  document.getElementById('choice').hidden=true;document.getElementById('step2').hidden=false;
 }
 document.getElementById('yes').onclick=e=>rsvp(true,e.currentTarget);
 document.getElementById('no').onclick=e=>rsvp(false,e.currentTarget);
@@ -426,6 +447,14 @@ document.getElementById('no').onclick=e=>rsvp(false,e.currentTarget);
 let dodged=false;const noBtn=document.getElementById('no');
 noBtn.addEventListener('click',e=>{if(!dodged){dodged=true;e.stopImmediatePropagation();toast('Are you sure? 🥺 Tap again if so…');}},true);
 
+['toAhmed','toMenna'].forEach(id=>document.getElementById(id).addEventListener('click',e=>{
+  const el=e.currentTarget;setTimeout(()=>{el.classList.add('done');el.textContent=(id==='toAhmed'?'Ahmed':'Menna')+' ✔';},400);}));
+document.getElementById('change').onclick=()=>{document.getElementById('step2').hidden=true;document.getElementById('choice').hidden=false;};
+function saveToForm(name,g,att){
+  if(!FORM.url)return;
+  const fd=new URLSearchParams();fd.append(FORM.name,name);fd.append(FORM.guests,String(g));fd.append(FORM.attending,att);
+  try{fetch(FORM.url,{method:'POST',mode:'no-cors',body:fd});}catch(e){}
+}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2400);}
 
 /* ===== Starry sky + falling petals ===== */
